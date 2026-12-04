@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Intelligence Graph PRO</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0a0c; --panel: rgba(24, 26, 30, 0.85); --border: rgba(255,255,255,0.08);
+    --text: #e4e6eb; --text-muted: #8c8f9a; --accent: #5865f2;
+    --danger: #ed4245; --font: "gg sans", -apple-system, sans-serif;
+  }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); height: 100vh; overflow: hidden; user-select: none; display: flex; justify-content: center; align-items: center; }
+
+  /* Экраны */
+  .screen { position: fixed; inset: 0; background: radial-gradient(circle at center, #1b1d24 0%, #0a0a0c 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; transition: opacity 0.3s ease; overflow-y: auto; padding: 40px 20px; }
+  .screen.hidden { display: none !important; }
+  
+  .logo { font-size: 42px; font-weight: 800; letter-spacing: -1px; margin-bottom: 10px; background: linear-gradient(135deg, #fff 0%, #a0a5ff 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-shadow: 0 0 40px rgba(88, 101, 242, 0.3); text-align: center; }
+  .version { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; color: var(--text-muted); margin-bottom: 30px; letter-spacing: 1px; }
+  .badge-beta { background: rgba(88, 101, 242, 0.2); color: #a0a5ff; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; border: 1px solid rgba(88, 101, 242, 0.4); }
+
+  .menu-buttons { display: flex; flex-direction: column; gap: 12px; width: 320px; }
+  .menu-btn { background: var(--panel); border: 1px solid var(--border); color: var(--text); padding: 16px 24px; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; transition: all 0.2s; backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .menu-btn:hover { background: rgba(255,255,255,0.05); border-color: var(--accent); transform: translateY(-2px); box-shadow: 0 10px 20px rgba(0,0,0,0.3); }
+  .menu-btn.primary { background: var(--accent); color: #fff; border: none; }
+  .menu-btn.primary:hover { background: #4752c4; }
+
+  /* Блок новостей */
+  .info-panel { width: 320px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; backdrop-filter: blur(10px); }
+  .info-panel h3 { font-size: 13px; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; border-bottom: 1px solid var(--border); padding-bottom: 8px; letter-spacing: 0.5px; }
+  .info-panel ul { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .info-panel li { font-size: 13px; color: var(--text-muted); display: flex; gap: 8px; align-items: flex-start; }
+  .info-panel li::before { content: '•'; color: var(--accent); font-weight: bold; }
+  .info-panel .author { font-size: 12px; color: var(--text-muted); margin-top: 12px; text-align: center; border-top: 1px solid var(--border); padding-top: 10px; }
+  .info-panel .author b { color: var(--text); }
+
+  /* Модалка настроек */
+  .settings-modal { position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); display: none; align-items: center; justify-content: center; z-index: 2000; }
+  .settings-modal.active { display: flex; }
+  .settings-box { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 30px; width: 420px; max-width: 90%; box-shadow: 0 10px 40px rgba(0,0,0,0.5); display: flex; flex-direction: column; gap: 16px; }
+  .settings-box h2 { font-size: 20px; text-align: center; margin-bottom: 10px; border-bottom: 1px solid var(--border); padding-bottom: 15px; }
+  
+  .keybind-row { display: flex; justify-content: space-between; align-items: center; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .keybind-row:last-of-type { border-bottom: none; padding-bottom: 0; }
+  .keybind-row span { font-size: 14px; }
+  .key-btn { background: rgba(0,0,0,0.4); border: 1px solid var(--border); color: var(--text); padding: 6px 12px; border-radius: 8px; cursor: pointer; font-family: monospace; font-size: 13px; transition: all 0.2s; min-width: 100px; text-align: center; }
+  .key-btn.listening { border-color: var(--accent); background: rgba(88, 101, 242, 0.2); animation: pulse 1.5s infinite; }
+  
+  .toggle-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .toggle-row span { font-size: 14px; }
+  .toggle-switch { position: relative; width: 40px; height: 22px; background: rgba(255,255,255,0.1); border-radius: 11px; cursor: pointer; transition: 0.3s; }
+  .toggle-switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; background: #fff; border-radius: 50%; transition: 0.3s; }
+  .toggle-switch.active { background: var(--accent); }
+  .toggle-switch.active::after { transform: translateX(18px); }
+  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+
+  /* Редактор */
+  .editor-wrap { position: relative; width: 100vw; height: 100vh; display: none; }
+  .editor-wrap.active { display: block; }
+  canvas { display: block; width: 100%; height: 100%; cursor: default; }
+
+  .inspector { position: absolute; top: 24px; right: 24px; width: 280px; background: var(--panel); backdrop-filter: blur(16px); border: 1px solid var(--border); border-radius: 12px; padding: 20px; display: none; flex-direction: column; gap: 14px; box-shadow: 0 8px 32px rgba(0,0,0,0.6); z-index: 10; }
+  .inspector.active { display: flex; }
+  .inspector h3 { font-size: 13px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 12px; color: var(--text-muted); font-weight: 600; }
+  .inspector input[type="text"], .inspector select { background: rgba(0,0,0,0.4); border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: 8px; outline: none; font-size: 14px; width: 100%; }
+  .inspector input[type="color"] { width: 100%; height: 36px; border: none; border-radius: 8px; background: transparent; cursor: pointer; padding: 0; }
+  .btn { background: var(--accent); border: none; color: #fff; padding: 10px 14px; border-radius: 8px; font-weight: 600; font-size: 13px; cursor: pointer; transition: all 0.2s; text-align: center; }
+  .btn:hover { background: #4752c4; }
+  .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { background: rgba(255,255,255,0.05); }
+  .btn-danger { background: var(--danger); }
+  .btn-danger:hover { background: #c93b3e; }
+  .action-row { display: flex; gap: 8px; margin-top: 10px; }
+  .action-row .btn { flex: 1; }
+
+  .bottom-bar { position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--panel); backdrop-filter: blur(16px); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; display: flex; gap: 12px; align-items: center; box-shadow: 0 8px 32px rgba(0,0,0,0.6); z-index: 10; }
+  .input-group input { background: rgba(0,0,0,0.4); border: 1px solid var(--border); color: var(--text); padding: 10px 14px; border-radius: 8px; outline: none; font-size: 14px; width: 200px; }
+  .top-bar { position: absolute; top: 24px; left: 24px; display: flex; gap: 8px; z-index: 10; align-items: center; }
+  .help { position: absolute; bottom: 90px; left: 24px; color: var(--text-muted); font-size: 12px; line-height: 1.6; pointer-events: none; }
+  .help b { color: #a0a5ff; }
+
+  .minimap { position: absolute; bottom: 24px; right: 24px; width: 200px; height: 140px; background: rgba(0,0,0,0.5); border: 1px solid var(--border); border-radius: 8px; backdrop-filter: blur(8px); overflow: hidden; z-index: 10; }
+  .minimap canvas { width: 100%; height: 100%; cursor: pointer; }
+
+  .sticky-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+  .sticky-note { position: absolute; width: 160px; height: 130px; background: rgba(255, 220, 100, 0.95); color: #222; padding: 10px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); display: flex; flex-direction: column; pointer-events: all; }
+  .sticky-note textarea { flex: 1; background: transparent; border: none; resize: none; outline: none; font-family: var(--font); font-size: 13px; color: #111; }
+  .sticky-note .close-sticky { position: absolute; top: 4px; right: 8px; cursor: pointer; font-size: 16px; font-weight: bold; color: #333; opacity: 0.5; }
+  .sticky-note .close-sticky:hover { opacity: 1; }
+</style>
+</head>
+<body>
+
+<div class="screen" id="start-screen">
+  <div class="logo">Intelligence Graph</div>
+  <div class="version">v1.0 <span class="badge-beta">Official Release</span></div>
+  
+  <div class="menu-buttons">
+    <button class="menu-btn primary" id="btn-start">🚀 Начать работу</button>
+    <button class="menu-btn" id="btn-open-settings">⚙️ Настройки</button>
+  </div>
+
+  <div class="info-panel" style="margin-top: 20px;">
+    <h3>Что нового?</h3>
+    <ul>
+      <li>Первый официальный релиз</li>
+      <li>Стабильная работа блоков и связей</li>
+      <li>Мультивыделение и удаление ПКМ</li>
+      <li>Настраиваемые горячие клавиши</li>
+      <li>Стикеры для заметок</li>
+      <li>Экспорт в PNG</li>
+    </ul>
+    <div class="author">
+      Создатель: <b>Alpha</b><br>
+      <span style="font-size: 11px; opacity: 0.6;">(Бета-тесты 2.0–2.8 были пробниками)</span>
+    </div>
+  </div>
+</div>
+
+<div class="settings-modal" id="settings-modal">
+  <div class="settings-box">
+    <h2>Настройки</h2>
+    
+    <div class="toggle-row">
+      <span>Показывать линии выравнивания</span>
+      <div class="toggle-switch active" id="toggle-snap-lines"></div>
+    </div>
+
+    <div id="keybind-list"></div>
+    
+    <div style="display:flex; gap:10px; margin-top:20px;">
+      <button class="btn btn-outline" id="btn-close-settings" style="flex:1;">Закрыть</button>
+      <button class="btn" id="btn-reset-keys" style="flex:1;">Сбросить</button>
+    </div>
+  </div>
+</div>
+
+<div class="editor-wrap" id="editor-wrap">
+  <div class="top-bar">
+    <button class="btn btn-outline" id="btn-main-menu">🏠 В меню</button>
+    <button class="btn btn-outline" id="btn-undo">↩️ Отменить</button>
+    <button class="btn btn-outline" id="btn-save">📥 Сохранить</button>
+    <button class="btn btn-outline" id="btn-load">📂 Загрузить</button>
+    <button class="btn btn-outline" id="btn-export-png">🖼️ PNG</button>
+    <button class="btn btn-outline" id="btn-add-sticky">📝 Стикер</button>
+    <div style="position:relative;">
+      <input type="text" id="search-input" placeholder="🔍 Поиск..." style="background: rgba(0,0,0,0.4); border: 1px solid var(--border); color: var(--text); padding: 8px 12px; border-radius: 8px; outline: none; font-size: 13px; width: 150px;">
+    </div>
+  </div>
+
+  <div class="help">
+    • Колесико — Зум<br>
+    • ЛКМ по фону — Рамка (Мультивыделение)<br>
+    • <b><span id="help-snap">Shift</span></b> + Тянуть блок — Прилипание<br>
+    • ПКМ по блоку/связи — Удалить<br>
+    • <b><span id="help-undo">Ctrl+Z</span></b> — Отмена | <b><span id="help-delete">Delete</span></b> — Удалить
+  </div>
+
+  <div id="canvas-wrap"><canvas id="graph"></canvas></div>
+  <div class="sticky-layer" id="sticky-layer"></div>
+  <div class="minimap"><canvas id="minimap-canvas"></canvas></div>
+
+  <div class="inspector" id="inspector">
+    <h3>Редактор</h3>
+    <div class="field"><label>Текст</label><input type="text" id="insp-text"></div>
+    <div class="field"><label>Цвет</label><input type="color" id="insp-color" value="#2a2c34"></div>
+    <div class="field"><label>Форма</label>
+      <select id="insp-shape"><option value="rect">Квадрат</option><option value="round">Овал</option><option value="diamond">Ромб</option></select>
+    </div>
+    <div class="field"><label>Связь (цвет)</label>
+      <select id="insp-edge-color"><option value="#4a4c55">Серый</option><option value="#ed4245">Красный</option><option value="#3ba55d">Зеленый</option><option value="#f1c40f">Желтый</option></select>
+    </div>
+    <div class="field"><label>Связь (тип)</label>
+      <select id="insp-edge-style"><option value="solid">Сплошная</option><option value="dashed">Пунктир</option></select>
+    </div>
+    <div class="action-row">
+      <button class="btn btn-danger" id="insp-delete">Удалить</button>
+      <button class="btn btn-outline" id="insp-deselect">Закрыть</button>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <div class="input-group">
+      <input type="text" id="node-input" placeholder="Новый блок..." autocomplete="off">
+      <button class="btn" id="btn-add">Добавить</button>
+    </div>
+    <button class="btn btn-outline" id="btn-template">Шаблоны</button>
+  </div>
+</div>
+
+<input type="file" id="file-input" accept=".json" style="display:none">
+
+<script>
+// ==== НАСТРОЙКИ ====
+const defaultKeybinds = { snap: 'Shift', undo: 'Ctrl+Z', delete: 'Delete', menu: 'Escape' };
+let keybinds = { ...defaultKeybinds };
+let showSnapLines = true;
+
+// ==== НАВИГАЦИЯ ====
+const startScreen = document.getElementById('start-screen');
+const editorWrap = document.getElementById('editor-wrap');
+const settingsModal = document.getElementById('settings-modal');
+
+document.getElementById('btn-start').addEventListener('click', () => { startScreen.classList.add('hidden'); editorWrap.classList.add('active'); });
+document.getElementById('btn-main-menu').addEventListener('click', () => { editorWrap.classList.remove('active'); startScreen.classList.remove('hidden'); });
+document.getElementById('btn-open-settings').addEventListener('click', () => { settingsModal.classList.add('active'); });
+document.getElementById('btn-close-settings').addEventListener('click', () => { settingsModal.classList.remove('active'); });
+
+const toggleSnap = document.getElementById('toggle-snap-lines');
+toggleSnap.addEventListener('click', () => {
+  showSnapLines = !showSnapLines;
+  toggleSnap.classList.toggle('active', showSnapLines);
+  draw();
+});
+
+// ==== КЛАВИШИ ====
+const actions = [
+  { key: 'snap', label: 'Прилипание (Shift)' },
+  { key: 'undo', label: 'Отмена действия' },
+  { key: 'delete', label: 'Удалить' },
+  { key: 'menu', label: 'Выход в меню' }
+];
+
+function renderKeybinds() {
+  const list = document.getElementById('keybind-list');
+  list.innerHTML = '';
+  actions.forEach(act => {
+    const row = document.createElement('div');
+    row.className = 'keybind-row';
+    row.innerHTML = `<span>${act.label}</span><button class="key-btn" data-action="${act.key}">${keybinds[act.key]}</button>`;
+    list.appendChild(row);
+  });
+  
+  document.getElementById('help-snap').textContent = keybinds.snap;
+  document.getElementById('help-undo').textContent = keybinds.undo;
+  document.getElementById('help-delete').textContent = keybinds.delete;
+
+  document.querySelectorAll('.key-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (listeningFor) listeningFor.classList.remove('listening');
+      listeningFor = btn; btn.classList.add('listening'); btn.textContent = 'Нажми...';
+    });
+  });
+}
+
+let listeningFor = null;
+window.addEventListener('keydown', (e) => {
+  if (listeningFor) {
+    e.preventDefault();
+    if (e.key === 'Escape') { listeningFor.classList.remove('listening'); renderKeybinds(); listeningFor = null; return; }
+    let keyCombo = [];
+    if (e.ctrlKey) keyCombo.push('Ctrl');
+    if (e.altKey) keyCombo.push('Alt');
+    if (e.shiftKey && e.key !== 'Shift') keyCombo.push('Shift');
+    if (!['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) {
+      let keyName = e.key;
+      if (keyName.length === 1) keyName = keyName.toUpperCase();
+      keyCombo.push(keyName);
+      keybinds[listeningFor.dataset.action] = keyCombo.join('+');
+      listeningFor.classList.remove('listening');
+      renderKeybinds();
+      listeningFor = null;
+    }
+  }
+});
+
+document.getElementById('btn-reset-keys').addEventListener('click', () => { 
+  keybinds = { ...defaultKeybinds }; 
+  showSnapLines = true;
+  toggleSnap.classList.add('active');
+  renderKeybinds(); 
+});
+renderKeybinds();
+
+// ==== КОНФИГ ====
+const canvas = document.getElementById('graph');
+const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimap-canvas');
+const miniCtx = miniCanvas.getContext('2d');
+
+let width, height, dpr = window.devicePixelRatio || 1;
+let pan = { x: 0, y: 0 }, zoom = 1;
+let nodes = [], edges = [], stickies = [];
+let selectedNodes = []; 
+let dragging = null, connecting = null;
+let mouse = { x: 0, y: 0 };
+let isPanning = false, hoveredEdge = null, snapLines = null, selectionBox = null;
+
+const NODE_H = 44, PAD_X = 24, PORT_OFFSET = 14, PORT_RADIUS = 7;
+const MIN_ZOOM = 0.2, MAX_ZOOM = 2.5, SNAP_DIST = 15;
+
+// ==== ИСТОРИЯ ====
+let history = [];
+function saveState() {
+  const state = {
+    nodes: nodes.map(n => ({ id: n.id, x: n.x, y: n.y, text: n.text, color: n.color, shape: n.shape })),
+    edges: edges.map(e => ({ from: e.from, to: e.to, color: e.color, style: e.style })),
+    stickies: stickies.map(s => ({ x: s.x, y: s.y, text: s.text }))
+  };
+  if (history.length === 0 || JSON.stringify(history[history.length-1]) !== JSON.stringify(state)) {
+    history.push(JSON.stringify(state));
+    if (history.length > 50) history.shift();
+  }
+}
+function undo() {
+  if (history.length <= 1) return;
+  history.pop();
+  const prevState = JSON.parse(history[history.length - 1]);
+  nodes = prevState.nodes.map(n => { const node = new Node(n.x, n.y, n.text, n.color, n.shape); node.id = n.id; return node; });
+  edges = prevState.edges.map(e => ({ from: e.from, to: e.to, color: e.color || '#4a4c55', style: e.style || 'solid' }));
+  stickies = prevState.stickies || [];
+  renderStickies(); selectedNodes = []; updateInspector(); draw();
+}
+
+// ==== КЛАССЫ ====
+class Node {
+  constructor(x, y, text, color = "#2a2c34", shape = "rect") {
+    this.id = Date.now() + Math.random();
+    this.x = x; this.y = y; this.text = text; this.color = color; this.shape = shape;
+    this.updateWidth();
+  }
+  updateWidth() { ctx.font = '600 15px "gg sans", sans-serif'; this.width = Math.max(120, ctx.measureText(this.text).width + PAD_X * 2); }
+  getBounds() { return { x: this.x - this.width / 2, y: this.y - NODE_H / 2, w: this.width, h: NODE_H }; }
+  getPorts() { const b = this.getBounds(); return { top: { x: this.x, y: b.y }, bottom: { x: this.x, y: b.y + b.h }, left: { x: b.x, y: this.y }, right: { x: b.x + b.w, y: this.y } }; }
+  contains(mx, my) { const b = this.getBounds(); return mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h; }
+  draw(ctx) {
+    const b = this.getBounds(); const isSelected = selectedNodes.includes(this);
+    if (isSelected) { ctx.shadowColor = this.color; ctx.shadowBlur = 20; } 
+    else { ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4; }
+    ctx.beginPath();
+    if (this.shape === 'rect') ctx.roundRect(b.x, b.y, b.w, b.h, 8);
+    else if (this.shape === 'round') ctx.roundRect(b.x, b.y, b.w, b.h, NODE_H / 2);
+    else if (this.shape === 'diamond') { const cx = this.x, cy = this.y, hw = b.w / 2 + 10, hh = NODE_H / 2 + 10; ctx.moveTo(cx, cy - hh); ctx.lineTo(cx + hw, cy); ctx.lineTo(cx, cy + hh); ctx.lineTo(cx - hw, cy); ctx.closePath(); }
+    ctx.fillStyle = this.color; ctx.fill(); ctx.shadowColor = 'transparent';
+    ctx.strokeStyle = isSelected ? '#fff' : 'rgba(255,255,255,0.1)'; ctx.lineWidth = isSelected ? 2 : 1; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = '600 15px "gg sans", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(this.text, this.x, this.y + 1);
+    
+    if (isSelected && selectedNodes.length === 1) { 
+      const ports = this.getPorts(); 
+      [ports.top, ports.bottom, ports.left, ports.right].forEach(p => { 
+        ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); 
+      }); 
+    }
+  }
+}
+
+// ==== УТИЛИТЫ ====
+function getMouse(e) { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function worldPos(m) { return { x: (m.x - pan.x) / zoom, y: (m.y - pan.y) / zoom }; }
+function resize() {
+  width = window.innerWidth; height = window.innerHeight;
+  canvas.width = width * dpr; canvas.height = height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const mw = 200, mh = 140; miniCanvas.width = mw * dpr; miniCanvas.height = mh * dpr; miniCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize); resize();
+
+// ==== УМНОЕ ВЫРАВНИВАНИЕ ====
+function checkSnap(node) {
+  snapLines = { v: [], h: [] }; 
+  const gridSize = 10; 
+  const snapGridX = Math.round(node.x / gridSize) * gridSize;
+  const snapGridY = Math.round(node.y / gridSize) * gridSize;
+  
+  if (Math.abs(node.x - snapGridX) < SNAP_DIST) { node.x = snapGridX; snapLines.v.push(snapGridX); }
+  if (Math.abs(node.y - snapGridY) < SNAP_DIST) { node.y = snapGridY; snapLines.h.push(snapGridY); }
+  
+  const b1 = node.getBounds();
+  
+  nodes.forEach(other => {
+    if (other.id === node.id) return;
+    const b2 = other.getBounds();
+    
+    if (Math.abs(node.x - other.x) < SNAP_DIST) { node.x = other.x; snapLines.v.push(other.x); }
+    if (Math.abs(node.y - other.y) < SNAP_DIST) { node.y = other.y; snapLines.h.push(other.y); }
+    
+    if (Math.abs(b1.x - b2.x) < SNAP_DIST) { node.x = other.x; snapLines.v.push(b1.x); }
+    if (Math.abs((b1.x + b1.w) - (b2.x + b2.w)) < SNAP_DIST) { node.x = other.x; snapLines.v.push(b1.x + b1.w); }
+    if (Math.abs((b1.x + b1.w) - b2.x) < SNAP_DIST) { node.x = other.x - b1.w/2 - b2.w/2; snapLines.v.push(b1.x + b1.w); }
+    
+    if (Math.abs(b1.y - b2.y) < SNAP_DIST) { node.y = other.y; snapLines.h.push(b1.y); }
+    if (Math.abs((b1.y + b1.h) - (b2.y + b2.h)) < SNAP_DIST) { node.y = other.y; snapLines.h.push(b1.y + b1.h); }
+    if (Math.abs((b1.y + b1.h) - b2.y) < SNAP_DIST) { node.y = other.y - b1.h/2 - b2.h/2; snapLines.h.push(b1.y + b1.h); }
+  });
+}
+
+function drawSmartEdge(fromNode, toPoint, toNode = null, color, style, isHovered) {
+  let start, end; const c1 = { x: fromNode.x, y: fromNode.y }; const c2 = toNode ? { x: toNode.x, y: toNode.y } : toPoint;
+  if (Math.abs(c1.x - c2.x) > Math.abs(c1.y - c2.y)) { start = c1.x < c2.x ? fromNode.getPorts().right : fromNode.getPorts().left; end = toNode ? (c1.x < c2.x ? toNode.getPorts().left : toNode.getPorts().right) : toPoint; }
+  else { start = c1.y < c2.y ? fromNode.getPorts().bottom : fromNode.getPorts().top; end = toNode ? (c1.y < c2.y ? toNode.getPorts().top : toNode.getPorts().bottom) : toPoint; }
+  const cx = (start.x + end.x) / 2;
+  ctx.beginPath(); ctx.moveTo(start.x, start.y); ctx.bezierCurveTo(cx, start.y, cx, end.y, end.x, end.y);
+  ctx.strokeStyle = isHovered ? '#ed4245' : color; ctx.lineWidth = isHovered ? 3 : 2;
+  if (style === 'dashed') ctx.setLineDash([5, 5]); else ctx.setLineDash([]);
+  ctx.stroke(); ctx.setLineDash([]);
+  if (toNode) { const angle = Math.atan2(end.y - start.y, end.x - start.x); ctx.beginPath(); ctx.moveTo(end.x, end.y); ctx.lineTo(end.x - 10 * Math.cos(angle - Math.PI/6), end.y - 10 * Math.sin(angle - Math.PI/6)); ctx.lineTo(end.x - 10 * Math.cos(angle + Math.PI/6), end.y - 10 * Math.sin(angle + Math.PI/6)); ctx.fillStyle = isHovered ? '#ed4245' : color; ctx.fill(); }
+}
+
+function renderStickies() {
+  const layer = document.getElementById('sticky-layer'); layer.innerHTML = '';
+  stickies.forEach((s, index) => {
+    const el = document.createElement('div'); el.className = 'sticky-note';
+    el.style.left = (s.x * zoom + pan.x) + 'px'; el.style.top = (s.y * zoom + pan.y) + 'px';
+    el.innerHTML = `<span class="close-sticky" data-idx="${index}">×</span><textarea>${s.text}</textarea>`;
+    layer.appendChild(el);
+    const ta = el.querySelector('textarea');
+    ta.addEventListener('input', (e) => { s.text = e.target.value; saveState(); });
+    ta.addEventListener('mousedown', (e) => e.stopPropagation());
+    el.querySelector('.close-sticky').addEventListener('click', (e) => { e.stopPropagation(); stickies.splice(index, 1); renderStickies(); saveState(); });
+  });
+}
+
+function draw() {
+  ctx.clearRect(0, 0, width, height);
+  ctx.save(); const gridSize = 40 * zoom; const offsetX = pan.x % gridSize, offsetY = pan.y % gridSize;
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)'; ctx.lineWidth = 1;
+  for (let x = offsetX; x < width; x += gridSize) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, height); ctx.stroke(); }
+  for (let y = offsetY; y < height; y += gridSize) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(width, y); ctx.stroke(); }
+  ctx.restore();
+
+  ctx.save(); ctx.translate(pan.x, pan.y); ctx.scale(zoom, zoom);
+  edges.forEach(e => { const from = nodes.find(n => n.id === e.from), to = nodes.find(n => n.id === e.to); if (!from || !to) return; drawSmartEdge(from, to, to, e.color || '#4a4c55', e.style || 'solid', hoveredEdge === e); });
+  if (connecting) drawSmartEdge(connecting, mouse, null, '#5865f2', 'dashed', false);
+  nodes.forEach(n => n.draw(ctx));
+  
+  if (showSnapLines && snapLines) { 
+    ctx.strokeStyle = 'rgba(255, 100, 100, 0.8)'; ctx.lineWidth = 1 / zoom; 
+    snapLines.v.forEach(x => { ctx.beginPath(); ctx.moveTo(x, -10000); ctx.lineTo(x, 10000); ctx.stroke(); }); 
+    snapLines.h.forEach(y => { ctx.beginPath(); ctx.moveTo(-10000, y); ctx.lineTo(10000, y); ctx.stroke(); }); 
+  }
+  
+  if (selectionBox) { ctx.fillStyle = 'rgba(88, 101, 242, 0.1)'; ctx.strokeStyle = '#5865f2'; ctx.lineWidth = 1 / zoom; ctx.fillRect(selectionBox.x, selectionBox.y, selectionBox.w, selectionBox.h); ctx.strokeRect(selectionBox.x, selectionBox.y, selectionBox.w, selectionBox.h); }
+  ctx.restore(); drawMinimap();
+}
+
+function drawMinimap() {
+  miniCtx.clearRect(0, 0, 200, 140); if (nodes.length === 0) return;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  nodes.forEach(n => { minX = Math.min(minX, n.x - n.width/2); minY = Math.min(minY, n.y - NODE_H/2); maxX = Math.max(maxX, n.x + n.width/2); maxY = Math.max(maxY, n.y + NODE_H/2); });
+  const pad = 50; minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+  const gw = maxX - minX, gh = maxY - minY; const scale = Math.min(200 / gw, 140 / gh);
+  const ox = (200 - gw * scale) / 2 - minX * scale, oy = (140 - gh * scale) / 2 - minY * scale;
+  miniCtx.save(); miniCtx.translate(ox, oy); miniCtx.scale(scale, scale);
+  edges.forEach(e => { const from = nodes.find(n => n.id === e.from), to = nodes.find(n => n.id === e.to); if (!from || !to) return; miniCtx.beginPath(); miniCtx.moveTo(from.x, from.y); miniCtx.lineTo(to.x, to.y); miniCtx.strokeStyle = 'rgba(255,255,255,0.2)'; miniCtx.lineWidth = 2 / scale; miniCtx.stroke(); });
+  nodes.forEach(n => { miniCtx.fillStyle = n.color; miniCtx.fillRect(n.x - n.width/2, n.y - NODE_H/2, n.width, NODE_H); });
+  miniCtx.strokeStyle = '#5865f2'; miniCtx.lineWidth = 2 / scale; miniCtx.strokeRect(-pan.x / zoom, -pan.y / zoom, width / zoom, height / zoom);
+  miniCtx.restore();
+}
+
+// ==== ВЗАИМОДЕЙСТВИЕ ====
+canvas.addEventListener('mousedown', (e) => {
+  const m = getMouse(e); const wp = worldPos(m); mouse = wp;
+  if (e.button === 0) {
+    if (selectedNodes.length === 1) { 
+      const ports = selectedNodes[0].getPorts(); 
+      for (let key in ports) { const p = ports[key]; if ((wp.x-p.x)**2 + (wp.y-p.y)**2 < 100) { connecting = selectedNodes[0]; return; } } 
+    }
+    let clickedNode = null; for (let i = nodes.length - 1; i >= 0; i--) { if (nodes[i].contains(wp.x, wp.y)) { clickedNode = nodes[i]; break; } }
+    
+    if (clickedNode) {
+      if (e.shiftKey) {
+        if (selectedNodes.includes(clickedNode)) selectedNodes = selectedNodes.filter(n => n !== clickedNode);
+        else selectedNodes.push(clickedNode);
+      } else {
+        if (!selectedNodes.includes(clickedNode)) selectedNodes = [clickedNode];
+        dragging = clickedNode;
+        nodes.push(nodes.splice(nodes.indexOf(clickedNode), 1)[0]);
+      }
+      updateInspector(); draw(); return;
+    }
+    
+    if (!e.shiftKey) selectedNodes = [];
+    updateInspector();
+    selectionBox = { startX: wp.x, startY: wp.y, x: wp.x, y: wp.y, w: 0, h: 0 };
+  } else if (e.button === 1) { e.preventDefault(); isPanning = true; mouse = m; }
+});
+
+window.addEventListener('mousemove', (e) => {
+  const m = getMouse(e); const wp = worldPos(m);
+  if (dragging) {
+    if (e.shiftKey && keybinds.snap === 'Shift') {
+      dragging.x = wp.x; dragging.y = wp.y;
+      checkSnap(dragging); 
+    } else {
+      const dx = wp.x - mouse.x, dy = wp.y - mouse.y;
+      selectedNodes.forEach(n => { n.x += dx; n.y += dy; });
+      snapLines = null;
+    }
+    mouse = wp; draw();
+  } else if (connecting) { mouse = wp; draw(); }
+  else if (selectionBox) { selectionBox.x = Math.min(selectionBox.startX, wp.x); selectionBox.y = Math.min(selectionBox.startY, wp.y); selectionBox.w = Math.abs(wp.x - selectionBox.startX); selectionBox.h = Math.abs(wp.y - selectionBox.startY); draw(); }
+  else if (isPanning) { pan.x += m.x - mouse.x; pan.y += m.y - mouse.y; mouse = m; draw(); renderStickies(); }
+  else {
+    hoveredEdge = null;
+    for (let edge of edges) { const from = nodes.find(n => n.id === edge.from), to = nodes.find(n => n.id === edge.to); if (!from || !to) continue; const mx = (from.x + to.x) / 2, my = (from.y + to.y) / 2; if ((wp.x-mx)**2 + (wp.y-my)**2 < 800) { hoveredEdge = edge; canvas.style.cursor = 'pointer'; break; } }
+    if (!hoveredEdge) canvas.style.cursor = 'default';
+    draw();
+  }
+});
+
+window.addEventListener('mouseup', (e) => {
+  if (dragging) { dragging = null; snapLines = null; saveState(); } 
+  else if (connecting) {
+    const wp = worldPos(getMouse(e)); let target = null;
+    for (let n of nodes) { if (n.id !== connecting.id && n.contains(wp.x, wp.y)) { target = n; break; } }
+    if (target) { const exists = edges.find(ed => (ed.from === connecting.id && ed.to === target.id) || (ed.from === target.id && ed.to === connecting.id)); if (!exists) { edges.push({ from: connecting.id, to: target.id, color: '#4a4c55', style: 'solid' }); saveState(); } }
+    connecting = null;
+  } else if (selectionBox) {
+    selectedNodes = nodes.filter(n => {
+      const b = n.getBounds();
+      return !(b.x > selectionBox.x + selectionBox.w || b.x + b.w < selectionBox.x || b.y > selectionBox.y + selectionBox.h || b.y + b.h < selectionBox.y);
+    });
+    selectionBox = null; updateInspector();
+  }
+  isPanning = false; draw();
+});
+
+// ==== ЗУМ ====
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (e.ctrlKey || !e.shiftKey) {
+    const m = getMouse(e); const wpBefore = worldPos(m); const zoomFactor = 1.1;
+    if (e.deltaY < 0) zoom = Math.min(zoom * zoomFactor, MAX_ZOOM); else zoom = Math.max(zoom / zoomFactor, MIN_ZOOM);
+    const wpAfter = worldPos(m); pan.x += (wpAfter.x - wpBefore.x) * zoom; pan.y += (wpAfter.y - wpBefore.y) * zoom;
+    draw(); renderStickies();
+  }
+}, { passive: false });
+
+// ==== МИНИ-КАРТА КЛИК ====
+miniCanvas.addEventListener('mousedown', (e) => {
+  const r = miniCanvas.getBoundingClientRect(); const mx = e.clientX - r.left, my = e.clientY - r.top;
+  if (nodes.length === 0) return;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  nodes.forEach(n => { minX = Math.min(minX, n.x - n.width/2); minY = Math.min(minY, n.y - NODE_H/2); maxX = Math.max(maxX, n.x + n.width/2); maxY = Math.max(maxY, n.y + NODE_H/2); });
+  const pad = 50; minX -= pad; minY -= pad; maxX += pad; maxY += pad;
+  const gw = maxX - minX, gh = maxY - minY; const scale = Math.min(200 / gw, 140 / gh), ox = (200 - gw * scale) / 2 - minX * scale, oy = (140 - gh * scale) / 2 - minY * scale;
+  const worldX = (mx - ox) / scale, worldY = (my - oy) / scale;
+  pan.x = width / 2 - worldX * zoom; pan.y = height / 2 - worldY * zoom; draw(); renderStickies();
+});
+
+// ==== ИНСПЕКТОР ====
+const inspector = document.getElementById('inspector');
+const inspText = document.getElementById('insp-text'); const inspColor = document.getElementById('insp-color'); const inspShape = document.getElementById('insp-shape');
+const inspEdgeColor = document.getElementById('insp-edge-color'); const inspEdgeStyle = document.getElementById('insp-edge-style');
+
+function updateInspector() {
+  if (selectedNodes.length === 1) {
+    const n = selectedNodes[0];
+    inspector.classList.add('active'); inspText.value = n.text; inspColor.value = n.color; inspShape.value = n.shape;
+    inspText.disabled = false; inspColor.disabled = false; inspShape.disabled = false; inspEdgeColor.disabled = true; inspEdgeStyle.disabled = true;
+  } else if (selectedNodes.length > 1) {
+    inspector.classList.add('active'); inspText.value = "Группа блоков"; inspText.disabled = true;
+    inspColor.disabled = false; inspShape.disabled = false; inspEdgeColor.disabled = true; inspEdgeStyle.disabled = true;
+  } else if (hoveredEdge) {
+    inspector.classList.add('active'); inspText.value = "Связь"; inspText.disabled = true; inspColor.disabled = true; inspShape.disabled = true;
+    inspEdgeColor.disabled = false; inspEdgeStyle.disabled = false; inspEdgeColor.value = hoveredEdge.color || '#4a4c55'; inspEdgeStyle.value = hoveredEdge.style || 'solid';
+  } else { inspector.classList.remove('active'); }
+}
+
+inspText.addEventListener('input', () => { if (selectedNodes.length === 1) { selectedNodes[0].text = inspText.value; selectedNodes[0].updateWidth(); draw(); } });
+inspColor.addEventListener('input', () => { if (selectedNodes.length > 0) { selectedNodes.forEach(n => n.color = inspColor.value); draw(); } });
+inspShape.addEventListener('change', () => { if (selectedNodes.length > 0) { selectedNodes.forEach(n => n.shape = inspShape.value); draw(); } });
+inspEdgeColor.addEventListener('change', () => { if (hoveredEdge) { hoveredEdge.color = inspEdgeColor.value; draw(); saveState(); } });
+inspEdgeStyle.addEventListener('change', () => { if (hoveredEdge) { hoveredEdge.style = inspEdgeStyle.value; draw(); saveState(); } });
+
+document.getElementById('insp-delete').addEventListener('click', () => {
+  if (selectedNodes.length > 0) {
+    const ids = selectedNodes.map(n => n.id);
+    edges = edges.filter(e => !ids.includes(e.from) && !ids.includes(e.to));
+    nodes = nodes.filter(n => !ids.includes(n.id));
+    selectedNodes = []; updateInspector(); draw(); saveState();
+  } else if (hoveredEdge) {
+    edges = edges.filter(ed => ed !== hoveredEdge); hoveredEdge = null; updateInspector(); draw(); saveState();
+  }
+});
+document.getElementById('insp-deselect').addEventListener('click', () => { selectedNodes = []; hoveredEdge = null; updateInspector(); draw(); });
+
+// ==== КОНТЕКСТНОЕ МЕНЮ (ПКМ) ====
+canvas.addEventListener('contextmenu', (e) => {
+  e.preventDefault(); const wp = worldPos(getMouse(e));
+  
+  for (let edge of edges) { 
+    const from = nodes.find(n => n.id === edge.from), to = nodes.find(n => n.id === edge.to); 
+    if (!from || !to) continue; 
+    const mx = (from.x + to.x) / 2, my = (from.y + to.y) / 2; 
+    if ((wp.x-mx)**2 + (wp.y-my)**2 < 800) { 
+      edges = edges.filter(ed => ed !== edge); 
+      if (hoveredEdge === edge) hoveredEdge = null;
+      updateInspector(); draw(); saveState(); return; 
+    } 
+  }
+  
+  for (let n of nodes) { 
+    if (n.contains(wp.x, wp.y)) { 
+      edges = edges.filter(ed => ed.from !== n.id && ed.to !== n.id);
+      nodes = nodes.filter(nd => nd.id !== n.id);
+      selectedNodes = selectedNodes.filter(sn => sn.id !== n.id);
+      updateInspector(); draw(); saveState(); return; 
+    } 
+  }
+  
+  selectedNodes = []; updateInspector(); draw();
+});
+
+// ==== ГОРЯЧИЕ КЛАВИШИ ====
+window.addEventListener('keydown', (e) => {
+  if (startScreen.classList.contains('hidden') === false || settingsModal.classList.contains('active')) return;
+  let combo = []; if (e.ctrlKey) combo.push('Ctrl'); if (e.altKey) combo.push('Alt'); if (e.shiftKey) combo.push('Shift');
+  if (!['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) { let k = e.key; if (k.length===1) k=k.toUpperCase(); combo.push(k); }
+  const comboStr = combo.join('+');
+  
+  if (comboStr === keybinds.undo || (e.ctrlKey && e.key === 'z')) { e.preventDefault(); undo(); }
+  if ((comboStr === keybinds.delete || e.key === 'Delete') && (selectedNodes.length > 0 || hoveredEdge)) { document.getElementById('insp-delete').click(); }
+  if (comboStr === keybinds.menu || e.key === 'Escape') { document.getElementById('btn-main-menu').click(); }
+});
+
+// ==== ПОИСК ====
+document.getElementById('search-input').addEventListener('input', (e) => {
+  const searchQuery = e.target.value.trim();
+  if (searchQuery) { const found = nodes.find(n => n.text.toLowerCase().includes(searchQuery.toLowerCase())); if (found) { pan.x = width / 2 - found.x * zoom; pan.y = height / 2 - found.y * zoom; } }
+  draw(); renderStickies();
+});
+
+// ==== PNG ЭКСПОРТ ====
+document.getElementById('btn-export-png').addEventListener('click', () => {
+  const originalW = canvas.width, originalH = canvas.height; const originalPan = {...pan};
+  let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
+  nodes.forEach(n => { minX=Math.min(minX,n.x-n.width/2); minY=Math.min(minY,n.y-NODE_H/2); maxX=Math.max(maxX,n.x+n.width/2); maxY=Math.max(maxY,n.y+NODE_H/2); });
+  const pad = 100; minX-=pad; minY-=pad; maxX+=pad; maxY+=pad;
+  canvas.width = (maxX-minX)*dpr; canvas.height = (maxY-minY)*dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  pan.x = -minX; pan.y = -minY; zoom = 1; draw();
+  const link = document.createElement('a'); link.download = 'graph.png'; link.href = canvas.toDataURL(); link.click();
+  canvas.width = originalW; canvas.height = originalH; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); pan = originalPan; zoom = 1; draw(); renderStickies();
+});
+
+// ==== СТИКЕРЫ ДОБАВЛЕНИЕ ====
+document.getElementById('btn-add-sticky').addEventListener('click', () => {
+  stickies.push({ x: -pan.x/zoom + width/2/zoom - 75, y: -pan.y/zoom + height/2/zoom - 60, text: "Заметка..." });
+  renderStickies(); saveState();
+});
+
+// ==== ЭКСПОРТ / ИМПОРТ ====
+document.getElementById('btn-save').addEventListener('click', () => {
+  const data = { nodes: nodes.map(n => ({ x: n.x, y: n.y, text: n.text, color: n.color, shape: n.shape })), edges: edges.map(e => ({ fromIdx: nodes.findIndex(n => n.id === e.from), toIdx: nodes.findIndex(n => n.id === e.to), color: e.color, style: e.style })), stickies: stickies };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'graph_v2.json'; a.click(); URL.revokeObjectURL(a.href);
+});
+document.getElementById('btn-load').addEventListener('click', () => document.getElementById('file-input').click());
+document.getElementById('file-input').addEventListener('change', (e) => {
+  const file = e.target.files[0]; if (!file) return; const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const data = JSON.parse(ev.target.result); nodes = []; edges = []; stickies = data.stickies || [];
+      const newNodes = data.nodes.map(n => new Node(n.x, n.y, n.text, n.color, n.shape));
+      newNodes.forEach(n => nodes.push(n));
+      data.edges.forEach(e => { if (newNodes[e.fromIdx] && newNodes[e.toIdx]) edges.push({ from: newNodes[e.fromIdx].id, to: newNodes[e.toIdx].id, color: e.color, style: e.style }); });
+      selectedNodes = []; updateInspector(); renderStickies(); draw(); saveState(); 
+      startScreen.classList.add('hidden'); editorWrap.classList.add('active');
+    } catch(err) { alert("Ошибка формата файла!"); }
+  };
+  reader.readAsText(file); e.target.value = '';
+});
+
+// ==== ДОБАВЛЕНИЕ ====
+document.getElementById('btn-add').addEventListener('click', () => {
+  const input = document.getElementById('node-input'); if (!input.value.trim()) return;
+  const cx = (width / 2 - pan.x) / zoom, cy = (height / 2 - pan.y) / zoom;
+  nodes.push(new Node(cx, cy, input.value.trim())); input.value = ''; input.focus(); draw(); saveState();
+});
+document.getElementById('node-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') document.getElementById('btn-add').click(); });
+
+// ==== ШАБЛОНЫ ====
+document.getElementById('btn-template').addEventListener('click', () => {
+  const tpl = prompt("1. Человек\n2. Организация"); if (!tpl) return;
+  const cx = (width / 2 - pan.x) / zoom, cy = (height / 2 - pan.y) / zoom;
+  if (tpl === "1") {
+    const center = new Node(cx, cy, "👤 Человек", "#5865f2");
+    const phone = new Node(cx + 250, cy - 60, "📱 Телефон", "#2a2c34");
+    const addr = new Node(cx + 250, cy + 60, "📍 Адрес", "#2a2c34");
+    nodes.push(center, phone, addr); edges.push({from: center.id, to: phone.id, color: '#4a4c55', style: 'solid'}, {from: center.id, to: addr.id, color: '#4a4c55', style: 'solid'});
+  } else if (tpl === "2") {
+    const comp = new Node(cx, cy, "🏢 Компания", "#ed4245");
+    const inn = new Node(cx + 250, cy - 60, "🔢 ИНН", "#2a2c34");
+    const dir = new Node(cx + 250, cy + 60, "💼 Директор", "#2a2c34");
+    nodes.push(comp, inn, dir); edges.push({from: comp.id, to: inn.id, color: '#4a4c55', style: 'solid'}, {from: comp.id, to: dir.id, color: '#4a4c55', style: 'solid'});
+  }
+  draw(); saveState();
+});
+
+// ==== СТАРТ ====
+saveState(); renderStickies(); draw();
+</script>
+</body>
+</html>
